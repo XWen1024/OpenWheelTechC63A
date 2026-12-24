@@ -55,14 +55,14 @@ _WINNING_MODE = None
 
 def reset_to_app(ser: serial.Serial) -> None:
     """Release BOOT0=0 and pulse NRST so STM32 boots normal Flash application."""
-    # Verified C63A HW_1_1 CH9102 dual-NPN circuit:
-    #   dtr=True, rts=False -> asserts NRST LOW while BOOT0=0
-    #   dtr=False, rts=False -> releases NRST HIGH while BOOT0=0 (normal run idle state)
-    ser.rts = False
-    ser.dtr = True
-    time.sleep(0.10)
+    # Hardware-verified on live Wheeltec C63A HW_1_1 (CH9102):
+    #   dtr=False, rts=True  -> asserts NRST LOW
+    #   dtr=False, rts=False -> sets BOOT0=0 & releases NRST HIGH -> normal Flash boot!
     ser.dtr = False
-    time.sleep(0.15)
+    ser.rts = True
+    time.sleep(0.12)
+    ser.rts = False
+    time.sleep(0.20)
 
 
 def try_enter_bootloader(ser: serial.Serial) -> bool:
