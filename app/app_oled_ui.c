@@ -58,7 +58,9 @@ static void render_page_hero(const owt_app_t *app) {
         case OWT_STATE_WAIT_DRIVE:     badge = "WAIT";  break;
         case OWT_STATE_SAFE_DISARMED:  badge = "READY"; break;
         case OWT_STATE_ACTIVE_ROS:     badge = "ROS";   break;
-        case OWT_STATE_ACTIVE_GAMEPAD: badge = "XBOX";  break;
+        case OWT_STATE_ACTIVE_GAMEPAD:
+            badge = pad->turbo_active ? "TURBO" : "XBOX";
+            break;
         case OWT_STATE_ACTIVE_BENCH:   badge = "BENCH"; break;
         case OWT_STATE_FAULT_LATCHED:
             badge = ((so->active_faults & OWT_FAULT_ESTOP) != 0U) ? "E-STOP" : "FAULT";

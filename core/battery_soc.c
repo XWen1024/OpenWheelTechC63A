@@ -7,15 +7,16 @@ typedef struct {
     uint8_t  soc;
 } ocv_pt_t;
 
-/* 8S LiFePO4 (24V nominal 25.6V pack, 20-30Ah): flat discharge plateau 26.5V..25.6V */
+/* 8S LiFePO4 (24V nominal 25.6V pack, 20-30Ah): realistic resting/working plateau */
 static const ocv_pt_t k_lifepo4_8s[] = {
     {22400U,   0U}, /* 2.80 V/cell */
-    {24000U,   5U}, /* 3.00 V/cell */
-    {25600U,  12U}, /* 3.20 V/cell */
-    {26000U,  25U}, /* 3.25 V/cell */
-    {26240U,  45U}, /* 3.28 V/cell */
-    {26400U,  65U}, /* 3.30 V/cell */
-    {26560U,  82U}, /* 3.32 V/cell */
+    {24000U,   6U}, /* 3.00 V/cell */
+    {24800U,  15U}, /* 3.10 V/cell */
+    {25300U,  28U}, /* 3.16 V/cell */
+    {25600U,  40U}, /* 3.20 V/cell */
+    {26000U,  55U}, /* 3.25 V/cell */
+    {26400U,  68U}, /* 3.30 V/cell */
+    {26600U,  84U}, /* 3.325 V/cell */
     {26800U,  95U}, /* 3.35 V/cell */
     {28400U, 100U}, /* 3.55 V/cell */
 };

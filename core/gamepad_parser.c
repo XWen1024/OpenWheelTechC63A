@@ -156,27 +156,28 @@ bool owt_gamepad_decode_hid_generic(owt_gamepad_state_t *g, const uint8_t *buf, 
 }
 
 void owt_gamepad_compute_cmd(owt_gamepad_state_t *g, const owt_params_t *p, uint32_t now_ms) {
+    (void)now_ms;
     static const float k_gear_scale[4] = {0.25f, 0.50f, 0.75f, 1.00f};
     if (!g || !p) return;
 
     g->oled_page_delta = 0;
     g->clear_fault_edge = false;
     g->gear_changed_edge = false;
+    g->turbo_entered_edge = false;
 
     if (!g->connected) {
         g->drive_active = false;
+        g->turbo_active = false;
+        g->prev_turbo_active = false;
         g->cmd_vx_mps = 0.0f;
         g->cmd_wz_radps = 0.0f;
         return;
     }
 
-    /* Safety timeout if USB packets stop arriving for > 500 ms */
-    if ((now_ms - g->last_rx_ms) > 500U) {
-        g->drive_active = false;
-        g->cmd_vx_mps = 0.0f;
-        g->cmd_wz_radps = 0.0f;
-        return;
-    }
+    /* NOTE: XInput / 2.4G gamepads are event-driven (report-on-change): holding a stick steady
+     * at full deflection legitimately produces USB NAKs without new packets!
+     * Disconnect E-stop is enforced by USB_OTG_FS hardware disconnect + HOST_CLASS link monitor
+     * calling owt_gamepad_on_disconnect() immediately (<10 ms). */
 
     uint16_t rising = (uint16_t)(g->buttons & ~g->prev_buttons);
     g->prev_buttons = g->buttons;
@@ -185,11 +186,11 @@ void owt_gamepad_compute_cmd(owt_gamepad_state_t *g, const owt_params_t *p, uint
     if (rising & OWT_BTN_DPAD_RIGHT) g->oled_page_delta = +1;
     else if (rising & OWT_BTN_DPAD_LEFT) g->oled_page_delta = -1;
 
-    /* D-pad Up/Down shifts speed gear (25% / 50% / 75% / 100%) */
-    if ((rising & OWT_BTN_DPAD_UP) && g->speed_gear < 3U) {
+    /* Speed gear paddle shifters: RB or D-pad Up = Gear UP; LB or D-pad Down = Gear DOWN */
+    if ((rising & (OWT_BTN_RB | OWT_BTN_DPAD_UP)) && g->speed_gear < 3U) {
         g->speed_gear++;
         g->gear_changed_edge = true;
-    } else if ((rising & OWT_BTN_DPAD_DOWN) && g->speed_gear > 0U) {
+    } else if ((rising & (OWT_BTN_LB | OWT_BTN_DPAD_DOWN)) && g->speed_gear > 0U) {
         g->speed_gear--;
         g->gear_changed_edge = true;
     }
@@ -199,23 +200,31 @@ void owt_gamepad_compute_cmd(owt_gamepad_state_t *g, const owt_params_t *p, uint
         g->clear_fault_edge = true;
     }
 
+    /* LT + RT combo -> instant 100% Full-Speed Turbo (up to robot max_vx/max_wz!) */
+    g->turbo_active = (g->lt > 0.50f) && (g->rt > 0.50f);
+    if (g->turbo_active && !g->prev_turbo_active) {
+        g->turbo_entered_edge = true;
+    }
+    g->prev_turbo_active = g->turbo_active;
+
     float vy_stick = shape_axis(g->ly, p->gamepad_deadzone);  /* Left stick Y -> Forward/Back */
     float wz_stick = shape_axis(-g->rx, p->gamepad_deadzone); /* Right stick X left -> +wz CCW */
-    /* Allow single-stick arcade mode via LX if RX is centered */
     if (fabsf(wz_stick) < 1e-4f) {
         wz_stick = shape_axis(-g->lx, p->gamepad_deadzone);
     }
 
-    bool deadman_held = ((g->buttons & (OWT_BTN_LB | OWT_BTN_RB)) != 0U) || (g->lt > 0.5f);
     bool stick_moved  = (fabsf(vy_stick) > 0.0f || fabsf(wz_stick) > 0.0f);
+    bool deadman_held = (g->lt > 0.50f) || (g->rt > 0.50f) ||
+                        ((g->buttons & (OWT_BTN_LB | OWT_BTN_RB)) != 0U);
 
     if (p->gamepad_deadman_req) {
         g->drive_active = deadman_held;
     } else {
-        g->drive_active = stick_moved || deadman_held;
+        /* Direct stick drive: push stick = move, release stick = immediate stop */
+        g->drive_active = stick_moved;
     }
 
-    /* Pressing A/B acts as immediate soft brake */
+    /* Pressing A acts as immediate soft brake */
     if (g->buttons & OWT_BTN_A) {
         g->cmd_vx_mps = 0.0f;
         g->cmd_wz_radps = 0.0f;
@@ -223,13 +232,15 @@ void owt_gamepad_compute_cmd(owt_gamepad_state_t *g, const owt_params_t *p, uint
     }
 
     if (g->drive_active) {
-        float scale = k_gear_scale[g->speed_gear & 0x03U];
-        /* Turbo boost while holding RB + LB together */
-        if ((g->buttons & OWT_BTN_LB) && (g->buttons & OWT_BTN_RB)) {
-            scale = 1.00f;
+        if (g->turbo_active) {
+            /* 100% Full-Speed Turbo unlocks full chassis max_vx / max_wz! */
+            g->cmd_vx_mps   = vy_stick * p->max_vx_mps;
+            g->cmd_wz_radps = wz_stick * p->max_wz_radps;
+        } else {
+            float scale = k_gear_scale[g->speed_gear & 0x03U];
+            g->cmd_vx_mps   = vy_stick * p->gamepad_max_vx_mps * scale;
+            g->cmd_wz_radps = wz_stick * p->gamepad_max_wz_radps * scale;
         }
-        g->cmd_vx_mps   = vy_stick * p->gamepad_max_vx_mps * scale;
-        g->cmd_wz_radps = wz_stick * p->gamepad_max_wz_radps * scale;
     } else {
         g->cmd_vx_mps = 0.0f;
         g->cmd_wz_radps = 0.0f;

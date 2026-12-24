@@ -63,7 +63,7 @@ void owt_params_set_defaults(owt_params_t *p) {
     p->oled_hero_mode      = (uint8_t)OWT_OLED_HERO_AUTO;
     p->rgb_brightness      = 180U;
     p->buzzer_mute         = 0U;
-    p->gamepad_deadman_req = 1U;
+    p->gamepad_deadman_req = 0U; /* Direct stick drive; hardware USB disconnect always E-stops! */
     p->gamepad_max_vx_mps  = 0.80f;
     p->gamepad_max_wz_radps = 1.50f;
     p->gamepad_deadzone    = 0.10f;

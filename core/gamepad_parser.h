@@ -51,10 +51,13 @@ typedef struct {
 
     /* Computed drive command & UI edges */
     bool            drive_active;
+    bool            turbo_active;      /* LT + RT pulled -> 100% full speed */
+    bool            prev_turbo_active;
+    bool            turbo_entered_edge;
     float           cmd_vx_mps;
     float           cmd_wz_radps;
     int8_t          oled_page_delta;   /* -1, 0, +1 single-tick edge */
-    bool            clear_fault_edge;  /* START+B or long press B */
+    bool            clear_fault_edge;  /* START+B */
     bool            gear_changed_edge;
 } owt_gamepad_state_t;
 

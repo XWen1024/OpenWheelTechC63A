@@ -203,7 +203,11 @@ static void task_100hz_control(uint32_t now_ms) {
     }
     if (pad->gear_changed_edge) {
         indicator_play_tone(OWT_TONE_GEAR_SHIFT, p->buzzer_mute != 0U);
-        usb_gamepad_rumble_pulse(70U, 110U, 70U, now_ms);
+        usb_gamepad_rumble_pulse(0U, 110U, 55U, now_ms);
+    }
+    if (pad->turbo_entered_edge) {
+        indicator_play_tone(OWT_TONE_CLICK, p->buzzer_mute != 0U);
+        usb_gamepad_rumble_pulse(170U, 140U, 110U, now_ms);
     }
     if (pad->clear_fault_edge) {
         g_app.motor_ops->request_clear_fault(&g_app.zlac_drv);
@@ -319,8 +323,14 @@ static void task_100hz_control(uint32_t now_ms) {
                           g_app.last_wheel_cmd.motor_l_rpm,
                           g_app.last_wheel_cmd.motor_r_rpm);
 
-    /* 6. Solid-state indicators & 1-page non-blocking OLED flush (~140us) */
+    /* 6. Solid-state indicators, IMU/motion gamepad haptics & 1-page non-blocking OLED flush (~140us) */
     indicator_tick_100hz(now_ms, p, g_app.safety_out.state, g_app.safety_out.warnings);
+#if OWT_ENABLE_USB_GAMEPAD
+    usb_gamepad_update_haptics(now_ms, g_app.ahrs.accel_norm_g, g_app.ahrs.tilt_deg,
+                               g_app.last_twist_fb.vx_mps,
+                               g_app.safety_out.state == OWT_STATE_ACTIVE_GAMEPAD,
+                               pad->turbo_active);
+#endif
 
     uint32_t to = bsp_micros();
     oled_flush_step();
