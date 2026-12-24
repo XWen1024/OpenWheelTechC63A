@@ -22,8 +22,7 @@ static void on_pad_conn(bool connected, owt_pad_proto_t proto, uint16_t vid, uin
         g_pad.vid       = vid;
         g_pad.pid       = pid;
         g_pad.last_rx_ms = bsp_millis();
-        /* Subtle welcome haptic confirmation */
-        usb_gamepad_rumble_pulse(80U, 120U, 120U, bsp_millis());
+        g_rumble_active = false;
     } else {
         owt_gamepad_on_disconnect(&g_pad);
         g_rumble_active = false;
@@ -70,6 +69,10 @@ void usb_gamepad_rumble_pulse(uint8_t left_mag, uint8_t right_mag, uint16_t dur_
     g_rumble_stop_ms = now_ms + dur_ms;
 }
 
+void usb_gamepad_poll_fast(void) {
+    USBH_Process(&g_usbh_fs);
+}
+
 void usb_gamepad_tick_100hz(const owt_params_t *p, uint32_t now_ms) {
     USBH_Process(&g_usbh_fs);
     owt_gamepad_compute_cmd(&g_pad, p, now_ms);
@@ -82,4 +85,8 @@ void usb_gamepad_tick_100hz(const owt_params_t *p, uint32_t now_ms) {
 
 owt_gamepad_state_t *usb_gamepad_state(void) {
     return &g_pad;
+}
+
+const USBH_HandleTypeDef *usb_gamepad_usbh_handle(void) {
+    return &g_usbh_fs;
 }

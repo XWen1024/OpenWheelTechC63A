@@ -473,7 +473,10 @@ int main(void) {
             task_10hz_ui_power(now_ms);
         }
 
-        /* Continuous Idle: Non-blocking USART1 CLI & live CAN2 sniffer */
+        /* Continuous Idle: Non-blocking USART1 CLI, live CAN2 sniffer & fast USB Host poll */
+#if OWT_ENABLE_USB_GAMEPAD
+        usb_gamepad_poll_fast();
+#endif
         app_cli_poll(&g_app);
 
         uint32_t loop_dt = bsp_micros() - loop_t0;

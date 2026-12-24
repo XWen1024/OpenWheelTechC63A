@@ -350,6 +350,8 @@ static int cmd_oled(int argc, char **argv, owt_cli_write_fn w, void *wc, void *u
 static int cmd_gamepad(int argc, char **argv, owt_cli_write_fn w, void *wc, void *uc) {
     (void)uc;
     const owt_gamepad_state_t *g = usb_gamepad_state();
+    const USBH_HandleTypeDef *h = usb_gamepad_usbh_handle();
+
     if (argc >= 2 && strcmp(argv[1], "rumble") == 0) {
         if (!g->connected) {
             owt_cli_printf(w, wc, "ERR: no USB gamepad connected.\r\n");
@@ -357,6 +359,47 @@ static int cmd_gamepad(int argc, char **argv, owt_cli_write_fn w, void *wc, void
         }
         usb_gamepad_rumble_pulse(180U, 220U, 250U, bsp_millis());
         owt_cli_printf(w, wc, "OK: rumble pulse sent.\r\n");
+        return 0;
+    }
+
+    if (argc >= 2 && strcmp(argv[1], "desc") == 0) {
+        owt_usbh_diag_t d;
+        usbh_xbox_get_diag(h, &d);
+        owt_cli_printf(w, wc,
+            "USBH: gState=%u dev_cls=%02X VID=%04X PID=%04X num_itf=%u sel_itf=%u\r\n"
+            "  pipe: IN=0x%02X(mps=%u,poll=%ums) OUT=0x%02X urb=%u rx=%lu nak=%lu err=%lu\r\n",
+            (unsigned)h->gState, (unsigned)h->device.DevDesc.bDeviceClass,
+            (unsigned)h->device.DevDesc.idVendor, (unsigned)h->device.DevDesc.idProduct,
+            (unsigned)h->device.CfgDesc.bNumInterfaces, (unsigned)d.selected_itf,
+            (unsigned)d.in_ep, (unsigned)d.in_mps, (unsigned)d.poll_ms, (unsigned)d.out_ep,
+            (unsigned)d.last_urb, (unsigned long)d.raw_rx_count,
+            (unsigned long)d.raw_nak_count, (unsigned long)d.raw_err_count);
+        uint8_t n = h->device.CfgDesc.bNumInterfaces;
+        if (n > USBH_MAX_NUM_INTERFACES) n = USBH_MAX_NUM_INTERFACES;
+        for (uint8_t i = 0U; i < n; i++) {
+            const USBH_InterfaceDescTypeDef *itf = &h->device.CfgDesc.Itf_Desc[i];
+            owt_cli_printf(w, wc, "  ITF[%u]: cls=%02X sub=%02X proto=%02X eps=%u",
+                           (unsigned)i, (unsigned)itf->bInterfaceClass,
+                           (unsigned)itf->bInterfaceSubClass, (unsigned)itf->bInterfaceProtocol,
+                           (unsigned)itf->bNumEndpoints);
+            uint8_t ne = itf->bNumEndpoints;
+            if (ne > USBH_MAX_NUM_ENDPOINTS) ne = USBH_MAX_NUM_ENDPOINTS;
+            for (uint8_t e = 0U; e < ne; e++) {
+                owt_cli_printf(w, wc, " [EP 0x%02X t=%u mps=%u iv=%u]",
+                               (unsigned)itf->Ep_Desc[e].bEndpointAddress,
+                               (unsigned)(itf->Ep_Desc[e].bmAttributes & 3U),
+                               (unsigned)itf->Ep_Desc[e].wMaxPacketSize,
+                               (unsigned)itf->Ep_Desc[e].bInterval);
+            }
+            owt_cli_printf(w, wc, "\r\n");
+        }
+        if (d.last_raw_len > 0U) {
+            owt_cli_printf(w, wc, "  RAW[%u]:", (unsigned)d.last_raw_len);
+            for (uint8_t k = 0U; k < d.last_raw_len; k++) {
+                owt_cli_printf(w, wc, " %02X", (unsigned)d.last_raw[k]);
+            }
+            owt_cli_printf(w, wc, "\r\n");
+        }
         return 0;
     }
 
