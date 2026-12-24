@@ -448,6 +448,8 @@ void owt_zlac_tick(owt_zlac_t *z, const owt_params_t *p, uint32_t now_ms,
                 case 2: start_sdo_write(z, 0x6040U, 0U, 2U, 0x0FU, now_ms); z->substep = 3; break;
                 default:
                     z->telem.enabled = true;
+                    z->sdo_got_reply = false;
+                    z->sdo_got_abort = false;
                     z->fsm = ZLAC_FSM_OPERATIONAL;
                     z->substep = 0U;
                     break;
@@ -523,16 +525,21 @@ void owt_zlac_tick(owt_zlac_t *z, const owt_params_t *p, uint32_t now_ms,
     return;
 
 diag_poll:
-    /* Consume any completed diagnostic SDO */
-    if (z->sdo_pending) {
+    /* Consume any completed diagnostic SDO (including fast <1ms replies where sdo_pending is already cleared!) */
+    if (z->sdo_pending || z->sdo_got_reply || z->sdo_got_abort) {
         if (!poll_sdo_done(z, now_ms, &sdo_tmo)) return;
+        bool got_reply = z->sdo_got_reply;
+        bool got_abort = z->sdo_got_abort;
+        z->sdo_got_reply = false;
+        z->sdo_got_abort = false;
+
         if (!sdo_tmo) {
-            if (z->sdo_got_abort) {
+            if (got_abort) {
                 /* Auto-degrade optional Class B registers cleanly */
                 if (z->sdo_expect_idx == 0x6077U) z->cap_cur_6077_ok = false;
                 else if (z->sdo_expect_idx == 0x6064U) z->cap_enc_6064_ok = false;
                 else if (z->sdo_expect_idx == 0x2032U) z->cap_temp_2032_ok = false;
-            } else if (z->sdo_got_reply) {
+            } else if (got_reply && !z->sdo_is_write) {
                 switch (z->sdo_expect_idx) {
                     case 0x6041U:
                         parse_statusword(z, z->sdo_last_val);
@@ -574,8 +581,8 @@ diag_poll:
         }
     }
 
-    /* Schedule next 10 Hz round-robin diagnostic SDO read */
-    if (!z->sdo_pending && (now_ms - z->last_diag_ms) >= 80U) {
+    /* Schedule next round-robin diagnostic SDO read (every 50 ms -> full 7-slot sweep in 350 ms!) */
+    if (!z->sdo_pending && (now_ms - z->last_diag_ms) >= 50U) {
         z->last_diag_ms = now_ms;
         for (int tries = 0; tries < 7; tries++) {
             uint8_t slot = z->diag_slot;
@@ -586,7 +593,7 @@ diag_poll:
             if (slot == 3U && z->cap_cur_6077_ok) { start_sdo_read(z, 0x6077U, 2U, now_ms); break; }
             if (slot == 4U && z->cap_enc_6064_ok) { start_sdo_read(z, 0x6064U, 1U, now_ms); break; }
             if (slot == 5U && z->cap_enc_6064_ok) { start_sdo_read(z, 0x6064U, 2U, now_ms); break; }
-            if (slot == 6U && z->cap_temp_2032_ok) { start_sdo_read(z, 0x2032U, 0U, now_ms); break; }
+            if (slot == 6U && z->cap_temp_2032_ok) { start_sdo_read(z, 0x2032U, 3U, now_ms); break; }
         }
     }
 }
