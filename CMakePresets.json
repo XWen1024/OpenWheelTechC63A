@@ -1,0 +1,47 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "host-tests",
+      "displayName": "Host C11 Unit Tests (Native GCC/MinGW)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/host-tests",
+      "cacheVariables": {
+        "OWT_BUILD_HOST_TESTS": "ON",
+        "OWT_BUILD_FIRMWARE": "OFF",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "stm32-release",
+      "displayName": "STM32F407VET6 C63A Release Firmware (ARM GCC)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/stm32-release",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi-gcc.cmake",
+      "cacheVariables": {
+        "OWT_BUILD_HOST_TESTS": "OFF",
+        "OWT_BUILD_FIRMWARE": "ON",
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "host-tests",
+      "configurePreset": "host-tests"
+    },
+    {
+      "name": "stm32-release",
+      "configurePreset": "stm32-release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "host-tests",
+      "configurePreset": "host-tests",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}
