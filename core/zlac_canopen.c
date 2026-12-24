@@ -132,6 +132,8 @@ static void mark_offline(owt_zlac_t *z) {
     /* Fix legacy D-14: immediately zero cached velocity feedback on disconnect! */
     z->telem.act_vel_l_01rpm = 0;
     z->telem.act_vel_r_01rpm = 0;
+    z->telem.enc_pos_valid = false;
+    z->enc_seen_mask = 0U;
     z->telem.phase_cur_l_a = 0.0f;
     z->telem.phase_cur_r_a = 0.0f;
     z->telem.bus_voltage_mv = 0U;
@@ -566,9 +568,16 @@ diag_poll:
                         }
                         break;
                     case 0x6064U:
-                        z->telem.enc_pos_valid = true;
-                        if (z->sdo_expect_sub == 1U) z->telem.enc_pos_l = (int32_t)z->sdo_last_val;
-                        else if (z->sdo_expect_sub == 2U) z->telem.enc_pos_r = (int32_t)z->sdo_last_val;
+                        if (z->sdo_expect_sub == 1U) {
+                            z->telem.enc_pos_l = (int32_t)z->sdo_last_val;
+                            z->enc_seen_mask |= 0x01U;
+                        } else if (z->sdo_expect_sub == 2U) {
+                            z->telem.enc_pos_r = (int32_t)z->sdo_last_val;
+                            z->enc_seen_mask |= 0x02U;
+                        }
+                        if (z->enc_seen_mask == 0x03U) {
+                            z->telem.enc_pos_valid = true;
+                        }
                         break;
                     case 0x2032U:
                         z->telem.temp_valid = true;

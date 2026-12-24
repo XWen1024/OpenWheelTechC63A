@@ -55,6 +55,7 @@ typedef struct {
     bool     cap_temp_2032_ok;
     bool     cap_wd_1016_ok;
     uint8_t  diag_slot;
+    uint8_t  enc_seen_mask; /* bit0=L(0x6064:01), bit1=R(0x6064:02); valid only when == 0x03 */
     bool     parking_engaged;
     uint32_t idle_since_ms;
     bool     pending_reinit;
