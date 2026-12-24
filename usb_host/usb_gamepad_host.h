@@ -12,7 +12,10 @@ void usb_gamepad_poll_fast(void);
 void usb_gamepad_tick_100hz(const owt_params_t *p, uint32_t now_ms);
 void usb_gamepad_rumble_pulse(uint8_t left_mag, uint8_t right_mag, uint16_t dur_ms, uint32_t now_ms);
 
-/* IMU + Speed tactile haptic feedback (bump/impact thump, steep tilt buzz, Turbo/speed hum) */
+/* 200 Hz high-pass bump/threshold detector (catches 10ms door-threshold transients!) */
+void usb_gamepad_feed_imu_200hz(float ax_mps2, float az_mps2, float gy_rads);
+
+/* IMU + Speed tactile haptic feedback (high-contrast threshold thump + light Turbo purr) */
 void usb_gamepad_update_haptics(uint32_t now_ms, float imu_accel_g, float imu_tilt_deg,
                                 float actual_vx_mps, bool driving_gamepad, bool turbo_active);
 

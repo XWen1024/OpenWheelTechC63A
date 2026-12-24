@@ -177,6 +177,9 @@ static void task_200hz_imu(void) {
                         imu->ax_mps2, imu->ay_mps2, imu->az_mps2,
                         imu->gx_rads, imu->gy_rads, imu->gz_rads,
                         OWT_IMU_DT_S);
+#if OWT_ENABLE_USB_GAMEPAD
+        usb_gamepad_feed_imu_200hz(imu->ax_mps2, imu->az_mps2, imu->gy_rads);
+#endif
     }
 
     uint32_t dt = bsp_micros() - t0;
@@ -303,14 +306,20 @@ static void task_100hz_control(uint32_t now_ms) {
         usb_gamepad_rumble_pulse(255U, 255U, 260U, now_ms);
     }
 
-    /* 4. Inverse kinematics & ramp-limited wheel command */
+    /* 4. Inverse kinematics & ramp-limited wheel command (Turbo boosts launch punch & crisp braking!) */
     if (g_app.safety_out.state == OWT_STATE_ACTIVE_BENCH &&
         g_app.bench_raw_rpm_mode && !g_app.safety_out.immediate_stop) {
         g_app.last_wheel_cmd.motor_l_rpm = g_app.bench_rpm_l;
         g_app.last_wheel_cmd.motor_r_rpm = g_app.bench_rpm_r;
         owt_kin_reset_ramp(&g_app.kin);
     } else {
-        g_app.last_wheel_cmd = owt_kin_inverse(&g_app.kin, p,
+        owt_params_t p_eff = *p;
+        if (g_app.safety_out.state == OWT_STATE_ACTIVE_GAMEPAD && pad->turbo_active) {
+            p_eff.accel_vx_mps2   = p->accel_vx_mps2 * 1.90f;   /* Snappy ~2.4 m/s^2 Turbo launch! */
+            p_eff.decel_vx_mps2   = p->decel_vx_mps2 * 1.40f;   /* Crisp safe braking on release! */
+            p_eff.accel_wz_radps2 = p->accel_wz_radps2 * 1.60f;
+        }
+        g_app.last_wheel_cmd = owt_kin_inverse(&g_app.kin, &p_eff,
                                                g_app.safety_out.target_vx,
                                                g_app.safety_out.target_wz,
                                                OWT_CONTROL_DT_S,

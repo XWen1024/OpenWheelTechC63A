@@ -45,11 +45,11 @@
 #define OWT_DEFAULT_MAX_CUR_DA         300U     /* 30.0 A (0.1A units) */
 
 /* Safety & Control Limits */
-#define OWT_DEFAULT_MAX_VX_MPS         1.50f
-#define OWT_DEFAULT_MAX_WZ_RADPS       2.50f
-#define OWT_DEFAULT_ACCEL_VX_MPS2      1.20f
-#define OWT_DEFAULT_DECEL_VX_MPS2      2.40f
-#define OWT_DEFAULT_ACCEL_WZ_RADPS2    3.00f
+#define OWT_DEFAULT_MAX_VX_MPS         2.00f    /* ~225 RPM (<45% rated 500 RPM) — crisp safe Turbo ceiling */
+#define OWT_DEFAULT_MAX_WZ_RADPS       2.80f
+#define OWT_DEFAULT_ACCEL_VX_MPS2      1.25f
+#define OWT_DEFAULT_DECEL_VX_MPS2      2.80f
+#define OWT_DEFAULT_ACCEL_WZ_RADPS2    3.20f
 #define OWT_DEFAULT_HOST_TIMEOUT_MS    250U
 #define OWT_DEFAULT_ESTOP_ACTIVE_LVL   1U       /* NC mushroom button to GND: PE0=0 enabled, PE0=1 E-stop */
 #define OWT_DEFAULT_ESTOP_DEBOUNCE_MS  5U

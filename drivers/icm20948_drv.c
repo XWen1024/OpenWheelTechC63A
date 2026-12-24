@@ -62,12 +62,13 @@ bool icm20948_init(void) {
     if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_PWR_MGMT_1, 0x01U)) return false;
     bsp_delay_ms(10U);
 
-    /* Bank 2: ODR ~225 Hz (div=4), Gyro +-500 dps + DLPF=6 (0x33), Accel +-2g + DLPF=6 (0x31) */
+    /* Bank 2: ODR ~225 Hz (div=4), Gyro +-500 dps + DLPF=6 (0x33),
+     * Accel +-2g + DLPF=3 (50.4 Hz, 0x19) so sharp door-threshold bumps pass cleanly! */
     if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_BANK_SEL, BANK_2)) return false;
     if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_GYRO_SMPLRT, 0x04U)) return false;
     if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_GYRO_CFG_1,  0x33U)) return false;
     if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_ACCEL_SMPLRT2, 0x04U)) return false;
-    if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_ACCEL_CFG,   0x31U)) return false;
+    if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_ACCEL_CFG,   0x19U)) return false;
 
     /* Return to Bank 0 for fast continuous burst reads */
     if (!bsp_i2c_imu_write_reg(ICM_ADDR, REG_BANK_SEL, BANK_0)) return false;
