@@ -50,38 +50,71 @@ def open_isp_port(port: str, baud: int = 115200) -> serial.Serial:
     return ser
 
 
+_WINNING_MODE = None
+
+
 def reset_to_app(ser: serial.Serial) -> None:
     """Release BOOT0=0 and pulse NRST so STM32 boots normal Flash application."""
-    ser.dtr = False
-    ser.rts = True
-    time.sleep(0.08)
+    # Verified C63A HW_1_1 CH9102 dual-NPN circuit:
+    #   dtr=True, rts=False -> asserts NRST LOW while BOOT0=0
+    #   dtr=False, rts=False -> releases NRST HIGH while BOOT0=0 (normal run idle state)
     ser.rts = False
-    time.sleep(0.08)
+    ser.dtr = True
+    time.sleep(0.10)
+    ser.dtr = False
+    time.sleep(0.15)
 
 
 def try_enter_bootloader(ser: serial.Serial) -> bool:
-    """Try standard FlyMCU / Wheeltec CH9102 auto-ISP DTR/RTS reset sequences."""
+    """Try Wheeltec C63A / FlyMCU CH9102 auto-ISP DTR/RTS reset sequences."""
+    global _WINNING_MODE
+
+    def enter_c63a_verified():
+        # Verified on live C63A HW_1_1 (CH9102):
+        # 1) dtr=True, rts=False -> hold NRST LOW
+        # 2) rts=True            -> assert BOOT0 HIGH & release NRST into ROM bootloader
+        # 3) dtr=False           -> idle DTR while keeping BOOT0 latched through reset
+        ser.dtr = True
+        ser.rts = False
+        time.sleep(0.10)
+        ser.rts = True
+        time.sleep(0.05)
+        ser.dtr = False
+        time.sleep(0.15)
+
+    def enter_alt_b():
+        ser.rts = True
+        time.sleep(0.05)
+        ser.dtr = False
+        time.sleep(0.10)
+        ser.dtr = True
+        time.sleep(0.15)
+
+    def enter_alt_c():
+        ser.rts = False
+        time.sleep(0.05)
+        ser.dtr = True
+        time.sleep(0.10)
+        ser.dtr = False
+        time.sleep(0.15)
+
     sequences = [
-        # (name, boot0_dtr_assert, nrst_rts_assert)
-        ("CH9102 standard (DTR=1 BOOT0, RTS=1 NRST)", True, True),
-        ("CH9102 inverted-RTS (DTR=1 BOOT0, RTS=0 NRST)", True, False),
-        ("Direct sync (already in ROM bootloader)", None, None),
+        ("c63a_ch9102_verified", "C63A HW_1_1 CH9102 verified (RTS=1, DTR 0->1)", enter_alt_b),
+        ("c63a_alt_a",           "CH9102 alt-A (DTR=1/RTS=0 -> RTS=1)",         enter_c63a_verified),
+        ("c63a_alt_c",           "CH9102 alt-C (RTS=0, DTR 1->0)",              enter_alt_c),
+        ("direct",               "Direct sync (already in ROM)",                None),
     ]
 
-    for name, dtr_val, rts_val in sequences:
-        if dtr_val is not None:
-            # Assert BOOT0 first, pulse NRST, hold BOOT0 briefly while ROM boots
-            ser.dtr = dtr_val
-            ser.rts = rts_val
-            time.sleep(0.08)
-            ser.rts = not rts_val
-            time.sleep(0.12)
+    for mode_id, name, fn in sequences:
+        if fn is not None:
+            fn()
         ser.reset_input_buffer()
         for _ in range(3):
             ser.write(b"\x7F")
             ser.flush()
             r = ser.read(1)
             if r and r[0] in (ACK, NACK):
+                _WINNING_MODE = mode_id
                 print(f"[ISP] Synced via: {name} (reply=0x{r[0]:02X})")
                 return True
             time.sleep(0.05)
